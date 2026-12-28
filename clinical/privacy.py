@@ -13,6 +13,21 @@ ID_PATTERNS = {
     "UUID": r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}",
     "SSN": r"\b\d{3}-\d{2}-\d{4}\b",
 }
+# A full calendar date written inside text: 1960-05-20, 20/05/1960, 19600520, 20 May 1960 or May 20, 1960.
+_MONTH = "(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*[.]?"
+DATE_IN_TEXT = "(?i)" + "|".join([
+    r"\b\d{4}[-/.]\d{1,2}[-/.]\d{1,2}",
+    r"\b\d{1,2}[-/.]\d{1,2}[-/.](\d{4}|\d{2})\b",
+    r"\b(18|19|20)\d{2}(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])\b",
+    rf"\b\d{{1,2}}(st|nd|rd|th)?[ -]+{_MONTH},?[ -]+\d{{2,4}}\b",
+    rf"\b{_MONTH} *\d{{1,2}}(st|nd|rd|th)?,? +\d{{2,4}}\b",
+])
+
+# Columns that hold SNOMED, RxNorm or LOINC codes. A folder may number its patients or visits 1, 2, 3..., and
+# such a number can equal a genuine code. Only that case is excused, only in these columns: every other
+# identifier (SSN, licence, passport, name, address, or a record ID that is not a plain number) still counts.
+CODE_COLUMNS = {"code", "reason_code"}
+
 # ZIP is left out: a five-digit ZIP can equal a genuine drug code and would raise a false alarm.
 IDENTIFYING_COLUMNS = ["Id", "SSN", "DRIVERS", "PASSPORT", "FIRST", "LAST", "MAIDEN", "BIRTHPLACE", "ADDRESS"]
 
@@ -72,19 +87,21 @@ def check_no_identifiers(con, schema: str) -> int:
     """Look for raw identifiers in every text value of the output. Raises PrivacyLeak on a match.
 
     Whole values are compared with every identifier. Longer text is also searched for full names,
-    addresses and ID numbers. Single names are not searched for there, since "Long" or "Stage" can be both
+    addresses, birth dates and ID numbers. Single names are not searched for there, since "Long" or "Stage" can be both
     a surname and part of a diagnosis.
     """
-    con.execute("CREATE OR REPLACE TEMP TABLE secret_values (value VARCHAR)")
+    con.execute("CREATE OR REPLACE TEMP TABLE secret_values (value VARCHAR, is_record_number BOOLEAN)")
     for column in IDENTIFYING_COLUMNS:
-        con.execute(f'INSERT INTO secret_values SELECT DISTINCT "{column}" FROM raw_patients WHERE "{column}" IS NOT NULL')
+        con.execute(f'INSERT INTO secret_values SELECT DISTINCT "{column}", {_is_record_number(column)} FROM raw_patients WHERE "{column}" IS NOT NULL')
     for table, column in [("conditions", "ENCOUNTER"), ("medications", "ENCOUNTER"), ("medications", "PAYER"), ("observations", "ENCOUNTER")]:
-        con.execute(f"INSERT INTO secret_values SELECT DISTINCT {column} FROM raw_{table} WHERE {column} IS NOT NULL")
+        con.execute(f"INSERT INTO secret_values SELECT DISTINCT {column}, {_is_record_number(column)} FROM raw_{table} WHERE {column} IS NOT NULL")
 
-    con.execute("""
+    con.execute(f"""
         CREATE OR REPLACE TEMP TABLE secret_phrases AS
-        SELECT DISTINCT words(phrase) AS phrase FROM (
-            SELECT unnest([FIRST || ' ' || LAST, ADDRESS, SSN, DRIVERS, PASSPORT, Id]) AS phrase FROM raw_patients
+        SELECT DISTINCT words(phrase) AS phrase, is_record_number FROM (
+            SELECT unnest([FIRST || ' ' || LAST, ADDRESS, BIRTHDATE, SSN, DRIVERS, PASSPORT]) AS phrase, false AS is_record_number
+            FROM raw_patients
+            UNION ALL SELECT Id, {_is_record_number('Id')} FROM raw_patients
         ) WHERE length(phrase) >= 5  -- anything shorter turns up in ordinary text
     """)
 
@@ -95,14 +112,20 @@ def check_no_identifiers(con, schema: str) -> int:
     for table, column in text_columns:
         con.execute(f'CREATE OR REPLACE TEMP TABLE shown AS SELECT DISTINCT "{column}" AS value FROM {schema}.{table} WHERE "{column}" IS NOT NULL')
         checked += con.execute("SELECT count(*) FROM shown").fetchone()[0]
-        if con.execute("SELECT count(*) FROM shown JOIN secret_values USING (value)").fetchone()[0]:
+        compare = "NOT is_record_number" if column in CODE_COLUMNS else "true"
+        if con.execute(f"SELECT count(*) FROM shown JOIN secret_values USING (value) WHERE {compare}").fetchone()[0]:
             raise PrivacyLeak(f"{table}.{column} contains a raw identifier")
         # Columns of made-up IDs are skipped here: they hold no phrases, and there are too many to search.
         if not column.endswith("_id") and con.execute(
-            "SELECT count(*) FROM shown JOIN secret_phrases ON contains(words(value), phrase)"
+            f"SELECT count(*) FROM shown JOIN secret_phrases ON contains(words(value), phrase) WHERE {compare}"
         ).fetchone()[0]:
             raise PrivacyLeak(f"{table}.{column} mentions a patient")
         for name, pattern in ID_PATTERNS.items():
             if con.execute("SELECT count(*) FROM shown WHERE regexp_matches(value, ?)", [pattern]).fetchone()[0]:
                 raise PrivacyLeak(f"{table}.{column} contains something shaped like a {name}")
     return checked
+
+
+def _is_record_number(column: str) -> str:
+    """SQL that is true when an identifier is a patient, visit or payer ID written as a plain number."""
+    return f"regexp_full_match({column}, '[0-9]+')" if column in ("Id", "ENCOUNTER", "PAYER") else "false"

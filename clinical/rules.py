@@ -15,8 +15,8 @@ LAYOUT = {
     "observations": ["DATE", "PATIENT", "ENCOUNTER", "CODE", "DESCRIPTION", "VALUE", "UNITS", "TYPE"],
 }
 
-# Different spellings of the same unit. The number does not change.
-UNIT_SYNONYMS = {"[iU]/L": "U/L", "K/uL": "10*3/uL", "ng/dl": "ng/dL", "null": None}
+# Different spellings of the same unit, in any mix of capitals. The number does not change.
+UNIT_SYNONYMS = {"percent": "%", "[iU]/L": "U/L", "K/uL": "10*3/uL", "ng/dl": "ng/dL", "null": None}
 
 # Labels that are wrong in this data source. The value decides, row by row: a label is only replaced when
 # the number makes sense in the real unit and cannot be right in the labelled one. Correct rows of the same
@@ -104,6 +104,7 @@ WHY = {
     "generic_drug_name": "brand, strength and form removed; the RxNorm code still identifies the product",
     "text_withheld": f"text over {MAX_TEXT_LENGTH} characters cannot be screened for names",
     "name_in_text_withheld": "the text mentions a patient's name, address or ID number; the event stays, the text goes",
+    "date_in_text_withheld": "the text holds a calendar date, which would undo date shifting; the event stays, the text goes",
     "blank_stop_kept": "still ongoing, or the end was not recorded; a blank is more honest than a guess",
     "blank_unit_kept": "a text result has no unit",
     "blank_encounter_kept": "a yearly summary score has no visit; nothing is missing",

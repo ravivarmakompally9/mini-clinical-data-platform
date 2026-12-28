@@ -28,12 +28,12 @@ SAME_DRUG = {"regular insulin human": "insulin human"}
 
 # Salts and variants that do not change the active ingredient, removed from the end of a name.
 SALTS = (
-    "hydrochloride|hydrocholoride|hydrobromide|bromide|sodium|potassium|sulfate|succinate|propionate|"
+    "hydrochloride|hydrocholoride|hcl|hydrobromide|bromide|sodium|potassium|sulfate|succinate|propionate|"
     "acetate|bitartrate|maleate|monohydrate|porcine|modified|macrocrystals"
 )
 KEEP_WHOLE = {"ferrous sulfate"}  # here the salt is the drug
 
-STRENGTH = r"\b[\d.]+ (mg|mcg|unt)\b(/(ml|actuat|hr)\b)?"
+STRENGTH = r"\b[\d.]+ ?(mg|mcg|unt)\b(/(ml|actuat|hr)\b)?"
 SIZE = r"^(nda\d+ )?(abuse-deterrent )?([\d.]+ ?(hr|ml|actuat) )*"
 FORM = (
     r"\b(chewable|delayed|dry|extended|metered|oral|injection|injectable|intrauterine|inhalant|inhalation|"

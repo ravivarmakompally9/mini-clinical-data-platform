@@ -7,7 +7,7 @@ Each file follows the same three steps:
 """
 
 from .drugs import generic_name
-from .privacy import Pseudonymizer, find_text_naming_a_patient
+from .privacy import DATE_IN_TEXT, Pseudonymizer, find_text_naming_a_patient
 from .rules import (
     LAB_LIMITS, LAYOUT, MAX_AGE, MAX_TEXT_LENGTH, REJECTIONS, UNIT_CONVERSIONS, UNIT_LABEL_FIXES, UNIT_SYNONYMS, WHY,
 )
@@ -153,7 +153,7 @@ def _observations(con) -> None:
             CASE WHEN s.spelling IS NOT NULL THEN s.unit ELSE UNITS END AS spelled_unit,
             {_is_repeat('observations')} AS is_repeat
         FROM raw_observations r LEFT JOIN known_patients k ON r.PATIENT = k.raw_id
-            LEFT JOIN unit_synonyms s ON r.UNITS = s.spelling;
+            LEFT JOIN unit_synonyms s ON lower(r.UNITS) = lower(s.spelling);
 
         CREATE TEMP TABLE labelled_observations AS
         SELECT p.*, coalesce(f.real_unit, spelled_unit) AS true_unit
@@ -188,7 +188,8 @@ def _observations(con) -> None:
             event_date + shift AS date, shown_age(birth, event_date) AS age,
             CASE WHEN is_number THEN standard_number END AS value_number,
             CASE WHEN NOT is_number AND length(VALUE) <= {MAX_TEXT_LENGTH}
-                AND VALUE NOT IN (SELECT value FROM naming_text) THEN VALUE END AS value_text,
+                AND VALUE NOT IN (SELECT value FROM naming_text)
+                AND NOT regexp_matches(VALUE, '{DATE_IN_TEXT}') THEN VALUE END AS value_text,
             CASE WHEN is_number THEN standard_unit END AS unit
         FROM staged_observations LEFT JOIN encounters ON ENCOUNTER = raw_id
         WHERE problem IS NULL ORDER BY patient_id, date, code;
@@ -202,6 +203,8 @@ def _observations(con) -> None:
     _report(con, "observations", "text_withheld", "fixed", f"{kept} NOT is_number AND length(VALUE) > {MAX_TEXT_LENGTH}")
     _report(con, "observations", "name_in_text_withheld", "fixed",
             f"{kept} NOT is_number AND VALUE IN (SELECT value FROM naming_text)")
+    _report(con, "observations", "date_in_text_withheld", "fixed",
+            f"{kept} NOT is_number AND length(VALUE) <= {MAX_TEXT_LENGTH} AND regexp_matches(VALUE, '{DATE_IN_TEXT}')")
     _report(con, "observations", "blank_unit_kept", "kept", f"{kept} NOT is_number AND spelled_unit IS NULL")
     _report(con, "observations", "same_time_other_value_kept", "kept", """
         SELECT coalesce(sum(n), 0) FROM (SELECT count(*) AS n FROM staged_observations WHERE problem IS NULL
