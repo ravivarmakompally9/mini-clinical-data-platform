@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mini Clinical Data Platform</title>
+<style>
+  :root { --ink:#16211d; --soft:#5b6963; --line:#d9e0dc; --paper:#fbfcfb; --green:#12674a; --tint:#e8f1ec; --red:#9c2f24; --redtint:#f9ebe8; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--paper); color:var(--ink); font:16px/1.5 system-ui,sans-serif; }
+  main { max-width:960px; margin:0 auto; padding:40px 24px 80px; }
+  h1 { font-size:28px; line-height:1.2; margin:0 0 4px; } h2 { font-size:20px; margin:48px 0 12px; }
+  p { margin:0 0 12px; max-width:68ch; } .soft { color:var(--soft); }
+  form { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:14px; }
+  label { display:grid; gap:4px; font-size:14px; color:var(--soft); }
+  select,input { font:inherit; color:var(--ink); padding:8px 10px; border:1px solid var(--line); border-radius:6px; background:#fff; width:100%; min-width:0; }
+  button { font:inherit; font-weight:600; padding:9px 16px; border-radius:6px; border:1px solid var(--green); background:var(--green); color:#fff; cursor:pointer; }
+  button.plain { background:#fff; color:var(--green); }
+  :focus-visible { outline:3px solid #7fb8a1; outline-offset:2px; }
+  .buttons { grid-column:1/-1; display:flex; flex-wrap:wrap; gap:10px; }
+  #result { margin-top:24px; min-height:120px; }
+  .answer { background:var(--tint); border-radius:8px; padding:20px 24px; } .answer strong { font-size:44px; line-height:1.1; display:block; }
+  .refused { background:var(--redtint); color:var(--red); border-radius:8px; padding:20px 24px; }
+  table { border-collapse:collapse; width:100%; font-size:14px; } .scroll { overflow-x:auto; }
+  th,td { text-align:left; padding:8px 12px 8px 0; border-bottom:1px solid var(--line); vertical-align:top; }
+  .number { text-align:right; font-variant-numeric:tabular-nums; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Mini Clinical Data Platform</h1>
+  <p class="soft">Count patients without seeing any of them. Groups under 10 are refused.</p>
+
+  <h2>Ask a question</h2>
+  <form id="form">
+    <label>Diagnosis <select name="diagnosis"></select></label>
+    <label>Drug ever started <select name="drug"></select></label>
+    <label>Minimum age at first drug <input name="min_age_at_first_drug" type="number" min="0"></label>
+    <label>Lab test <select name="lab"></select></label>
+    <label>Result above <input name="above" type="number" step="any"></label>
+    <label>Result at least <input name="at_least" type="number" step="any"></label>
+    <label>When was the lab <select name="lab_timing">
+      <option value="any">Any time</option>
+      <option value="after_first_drug">On a day after the first drug date</option>
+      <option value="before_first_drug">On a day before the first drug date</option></select></label>
+    <div class="buttons">
+      <button>Count patients</button>
+      <button type="button" class="plain" id="research">Fill in the research question</button>
+      <button type="reset" class="plain">Clear</button>
+    </div>
+  </form>
+  <div id="result" aria-live="polite"></div>
+
+  <h2>What cleaning did to the data</h2>
+  <div class="scroll"><table><thead><tr><th>Rule</th><th>File</th><th>Action</th><th class="number">Rows</th><th>Why</th></tr></thead><tbody id="quality"></tbody></table></div>
+</main>
+<script>
+const form = document.getElementById("form"), result = document.getElementById("result");
+const RESEARCH = { diagnosis: "44054006", drug: "metformin", min_age_at_first_drug: 18, lab: "4548-4", above: 5.7, lab_timing: "after_first_drug" };
+
+// Always textContent, never innerHTML: names come from the data files.
+function add(parent, tag, text, className) {
+  const element = parent.appendChild(document.createElement(tag));
+  if (text !== undefined) element.textContent = text;
+  if (className) element.className = className;
+  return element;
+}
+
+function show(status, body) {
+  result.replaceChildren();
+  if (status !== 200) return add(result, "div", typeof body.detail === "string" ? body.detail : "Please check the values.", "refused");
+  if (body.status === "refused") return add(result, "div", "Refused. " + body.reason, "refused");
+  const box = add(result, "div", undefined, "answer");
+  add(box, "strong", body.count.toLocaleString());
+  add(box, "span", "patients match");
+  const table = add(result, "table");
+  for (const step of body.steps) {
+    const row = add(table, "tr");
+    add(row, "td", step.filter);
+    add(row, "td", step.count === undefined ? "hidden (too close to another count)" : step.count.toLocaleString(), "number");
+  }
+}
+
+form.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const filled = [...new FormData(form)].filter(([, value]) => value !== "");
+  try {
+    const response = await fetch("/count?" + new URLSearchParams(filled));
+    show(response.status, await response.json());
+  } catch { show(0, { detail: "The server did not answer. Is it still running?" }); }
+});
+form.addEventListener("reset", () => result.replaceChildren());
+document.getElementById("research").addEventListener("click", () => {
+  form.reset();
+  for (const [name, value] of Object.entries(RESEARCH)) form.elements[name].value = value;
+});
+
+fetch("/catalog").then((r) => r.json()).then((catalog) => {
+  for (const [field, items] of [["diagnosis", catalog.diagnoses], ["drug", catalog.drugs], ["lab", catalog.labs]]) {
+    add(form.elements[field], "option", "Any").value = "";
+    for (const item of items) add(form.elements[field], "option", item.name).value = item.code;
+  }
+});
+fetch("/quality").then((r) => r.json()).then((rules) => {
+  for (const rule of rules) {
+    const row = add(document.getElementById("quality"), "tr");
+    add(row, "td", rule.rule.replaceAll("_", " ")); add(row, "td", rule.file); add(row, "td", rule.action);
+    add(row, "td", rule.rows.toLocaleString(), "number"); add(row, "td", rule.why);
+  }
+});
+</script>
+</body>
+</html>
