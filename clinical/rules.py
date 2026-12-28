@@ -3,14 +3,47 @@
 # The layout of the input folder. Column order does not matter; missing columns stop the run.
 LAYOUT = {
     "patients": [
-        "Id", "BIRTHDATE", "DEATHDATE", "SSN", "DRIVERS", "PASSPORT", "PREFIX", "FIRST", "LAST",
-        "SUFFIX", "MAIDEN", "MARITAL", "RACE", "ETHNICITY", "GENDER", "BIRTHPLACE", "ADDRESS",
-        "CITY", "STATE", "COUNTY", "ZIP", "LAT", "LON", "HEALTHCARE_EXPENSES", "HEALTHCARE_COVERAGE",
+        "Id",
+        "BIRTHDATE",
+        "DEATHDATE",
+        "SSN",
+        "DRIVERS",
+        "PASSPORT",
+        "PREFIX",
+        "FIRST",
+        "LAST",
+        "SUFFIX",
+        "MAIDEN",
+        "MARITAL",
+        "RACE",
+        "ETHNICITY",
+        "GENDER",
+        "BIRTHPLACE",
+        "ADDRESS",
+        "CITY",
+        "STATE",
+        "COUNTY",
+        "ZIP",
+        "LAT",
+        "LON",
+        "HEALTHCARE_EXPENSES",
+        "HEALTHCARE_COVERAGE",
     ],
     "conditions": ["START", "STOP", "PATIENT", "ENCOUNTER", "CODE", "DESCRIPTION"],
     "medications": [
-        "START", "STOP", "PATIENT", "PAYER", "ENCOUNTER", "CODE", "DESCRIPTION", "BASE_COST",
-        "PAYER_COVERAGE", "DISPENSES", "TOTALCOST", "REASONCODE", "REASONDESCRIPTION",
+        "START",
+        "STOP",
+        "PATIENT",
+        "PAYER",
+        "ENCOUNTER",
+        "CODE",
+        "DESCRIPTION",
+        "BASE_COST",
+        "PAYER_COVERAGE",
+        "DISPENSES",
+        "TOTALCOST",
+        "REASONCODE",
+        "REASONDESCRIPTION",
     ],
     "observations": ["DATE", "PATIENT", "ENCOUNTER", "CODE", "DESCRIPTION", "VALUE", "UNITS", "TYPE"],
 }
@@ -45,15 +78,15 @@ UNIT_CONVERSIONS = [
 # Values outside these limits cannot be real, whatever the patient's health. Deliberately wide:
 # unusual results must survive, only impossible ones are rejected.
 LAB_LIMITS = {
-    "4548-4": (2, 25),      # HbA1c, %
-    "8480-6": (20, 350),    # systolic blood pressure, mm[Hg]
-    "8462-4": (10, 250),    # diastolic blood pressure, mm[Hg]
-    "8302-2": (20, 280),    # height, cm
+    "4548-4": (2, 25),  # HbA1c, %
+    "8480-6": (20, 350),  # systolic blood pressure, mm[Hg]
+    "8462-4": (10, 250),  # diastolic blood pressure, mm[Hg]
+    "8302-2": (20, 280),  # height, cm
     "29463-7": (0.2, 700),  # weight, kg
-    "8867-4": (10, 400),    # heart rate, /min
-    "8310-5": (20, 46),     # body temperature, Cel
-    "10834-0": (0.1, 20),   # globulin, g/dL
-    "2885-2": (0.5, 20),    # total protein, g/dL
+    "8867-4": (10, 400),  # heart rate, /min
+    "8310-5": (20, 46),  # body temperature, Cel
+    "10834-0": (0.1, 20),  # globulin, g/dL
+    "2885-2": (0.5, 20),  # total protein, g/dL
 }
 
 # Longer text (ECG pictures and waveforms) cannot be screened for names, so it is withheld.
@@ -65,17 +98,26 @@ MAX_AGE = 90
 # Counts below this are refused.
 MIN_COUNT = 10
 
+# The API remembers this many different groups, then refuses new ones: forgetting old answers would be unsafe.
+MAX_REMEMBERED = 1000
+
 # Every reason a row can be rejected, so that the report also shows the checks that found nothing.
 _EVENT_REJECTIONS = [
-    "malformed_row", "repeated_row", "missing_patient_id", "unknown_patient", "missing_code", "bad_date",
-    "date_before_birth", "date_in_future",
+    "malformed_row",
+    "repeated_row",
+    "missing_patient_id",
+    "unknown_patient",
+    "missing_code",
+    "bad_date",
+    "date_before_birth",
+    "date_in_future",
 ]
 REJECTIONS = {
     "patients": ["malformed_row", "repeated_row", "missing_patient_id", "conflicting_patient_id"],
     "conditions": _EVENT_REJECTIONS,
     "medications": _EVENT_REJECTIONS,
-    "observations": _EVENT_REJECTIONS + [
-        "blank_value", "not_a_number", "missing_unit", "unconvertible_unit", "impossible_value"],
+    "observations": _EVENT_REJECTIONS
+    + ["blank_value", "not_a_number", "missing_unit", "unconvertible_unit", "impossible_value"],
 }
 
 # Why each rule exists. The key is the rule name used in the reports.
@@ -101,12 +143,14 @@ WHY = {
     "unit_spelling": "same unit written differently; the number is unchanged",
     "unit_label_fixed": "the value shows the label is wrong, or the label is incomplete (eGFR); see rules.py",
     "unit_converted": "number converted to the standard unit of that test",
+    "one_description_per_code": "the most common wording is used for every row with that code; the code decides",
     "generic_drug_name": "brand, strength and form removed; the RxNorm code still identifies the product",
     "text_withheld": f"text over {MAX_TEXT_LENGTH} characters cannot be screened for names",
     "name_in_text_withheld": "the text mentions a patient's name, address or ID number; the event stays, the text goes",
-    "date_in_text_withheld": "the text holds a calendar date, which would undo date shifting; the event stays, the text goes",
+    "date_in_text_withheld": "the text holds a calendar date, which would undo date shifting; only the text is removed",
     "blank_stop_kept": "still ongoing, or the end was not recorded; a blank is more honest than a guess",
     "blank_unit_kept": "a text result has no unit",
+    "blank_drug_name_kept": "the code and dates are still good, but searches by drug cannot find the row",
     "blank_encounter_kept": "a yearly summary score has no visit; nothing is missing",
     "same_time_other_value_kept": "same patient, test and time but another value; no way to tell which is right",
     "after_death_kept": "death certificates and late results are real, so the row stays",

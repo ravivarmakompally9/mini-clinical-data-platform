@@ -1,10 +1,10 @@
 # Mini Clinical Data Platform: design, limits and AI log
 
-**Answer: 66 patients.** 382 have type 2 diabetes; 215 of them started metformin, all aged 18 or over; 66 had an HbA1c above 5.7% on a later day. A separate script that shares no code with the pipeline also gives 66. All 42 automated tests pass. The wording matters: including exactly 5.7% gives 68, and including tests on the first metformin day gives 70.
+**Answer: 66 patients.** 382 have type 2 diabetes; 215 of them started metformin, all aged 18 or over; 66 had an HbA1c above 5.7% on a later day. A separate script that shares no code with the pipeline also gives 66. All 141 automated tests pass. The wording matters: including exactly 5.7% gives 68, and including tests on the first metformin day gives 70.
 
 ## Design
 
-Raw files are read as text into memory, checked, cleaned and de-identified, and only then written to one DuckDB file. Rows in must equal rows kept plus rows rejected, or the run fails.
+Raw files are read as text into memory, checked, cleaned and de-identified, and only then written to one DuckDB file. Rows in must equal rows kept plus rows rejected, or the run fails, and a failed run leaves the last good file in place.
 
 - **Rejected rows** are listed by file, row number and rule, never with the raw value, because that list is an output too. Here: 1,249 exact repeats.
 - **Units.** Globulin is labelled g/L with values of 2.0 to 3.5, which are normal in g/dL. Most total protein rows have the reverse problem. Trusting the label would be wrong by ten times, so the value decides, row by row, for these two tests only. eGFR's shortened label is completed. A unit we cannot convert is rejected.
@@ -22,11 +22,12 @@ Ask for HbA1c above 5.7, then at least 5.7, and subtract: you have learned about
 - A drug brand missing from our list (such as Janumet) keeps its brand name, so a search by ingredient misses it without a warning.
 - For lab tests without a listed conversion, the most common unit in the folder becomes the standard.
 - If a folder uses plain numbers as patient IDs, one misplaced in a code column would not be noticed: it looks like a real code.
+- One source code, 5767-9, is used for both the look and the smell of urine (4,733 rows each). We keep one description per code, so both read "Appearance of Urine". The results themselves are unchanged.
 - Left out: costs, marital status and city (not needed, and they help identify people), logins and hosting. We put the time into correctness.
 
 ## AI log
 
-We used Claude Code to compare the three problems, profile the data, and write the code, tests and first draft of this page. We used Codex as a separate reviewer: it checked the answer and tests, and wrote five failing tests that led to fixes.
+We used Claude Code to compare the three problems, profile the data, and write the code, tests and first draft of this page. We used Codex as a separate reviewer: it checked the answer and tests, wrote five failing tests that led to fixes, and briefed a final audit that Claude Code carried out.
 
 | What AI got wrong | How it was found | What changed |
 |---|---|---|
@@ -36,5 +37,7 @@ We used Claude Code to compare the three problems, profile the data, and write t
 | Said here that unit labels were fixed for a whole test | The same review compared it with the row counts | The claim above was corrected |
 | Missed "Metformin HCl", "500MG" and the unit "percent", so patients could drop out on other data | Failing tests from Codex | Handled for any drug or lab test |
 | Let a birth date in a comment through, and stopped the run when a numeric ID equalled a medical code | Failing tests from Codex | Dates in text are withheld; only that ID case is excused |
+| Ignored a misspelled filter such as `diagnossis` and counted all 3,539; accepted negative ages, NaN and an empty key file | Codex named these; failing tests confirmed them | All are refused with a clear message |
+| Could lose many good rows after an unclosed quote, yet report one bad row | A test written during the audit | The run stops and names the line |
 
 **Considered and rejected:** converting globulin by its label (gives impossible values); shifting birth dates and computing age afterwards (leap days can move an 18th birthday); writing raw data to the output file first (deleted rows can stay inside it).

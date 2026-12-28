@@ -105,7 +105,7 @@ fetch("/quality").then((r) => r.json()).then((rules) => {
   for (const rule of rules) {
     const row = add(document.getElementById("quality"), "tr");
     add(row, "td", rule.rule.replaceAll("_", " ")); add(row, "td", rule.file); add(row, "td", rule.action);
-    add(row, "td", rule.rows.toLocaleString(), "number"); add(row, "td", rule.why);
+    add(row, "td", rule.hidden ? "under 10" : rule.rows.toLocaleString(), "number"); add(row, "td", rule.why);
   }
 });
 </script>
