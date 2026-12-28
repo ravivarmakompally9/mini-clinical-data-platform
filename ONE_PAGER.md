@@ -1,6 +1,6 @@
 # Mini Clinical Data Platform: design, limits and AI log
 
-**Answer: 66 patients.** 382 have type 2 diabetes; 215 of them started metformin, all aged 18 or over; 66 had an HbA1c above 5.7% on a later day. A separate script that shares no code with the pipeline also gives 66. All 141 automated tests pass. The wording matters: including exactly 5.7% gives 68, and including tests on the first metformin day gives 70.
+**Answer: 66 patients.** 382 have type 2 diabetes; 215 of them started metformin, all aged 18 or over; 66 had an HbA1c above 5.7% on a later day. A separate script that shares no code with the pipeline also gives 66. All 143 automated tests pass. The wording matters: including exactly 5.7% gives 68, and including tests on the first metformin day gives 70.
 
 ## Design
 

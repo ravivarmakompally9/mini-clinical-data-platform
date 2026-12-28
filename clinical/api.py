@@ -12,10 +12,10 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 
-from .database import open_dataset
+from .database import open_dataset, single_value
 from .errors import InvalidQuestion
 from .query import Gate, Question, ask, catalog, check_filter_names
-from .rules import MIN_COUNT
+from .rules import LAYOUT, MIN_COUNT
 
 log = logging.getLogger(__name__)
 PAGE = Path(__file__).with_name("page.html")
@@ -95,9 +95,28 @@ def create_app(database: Path) -> FastAPI:
         with one_at_a_time:
             rows = con.execute("SELECT * FROM rule_report ORDER BY source_file, action, rule").fetchall()
         return [
-            {"file": file, "rule": rule, "action": action, "rows": None if hidden else n, "hidden": hidden, "why": why}
+            {"file": file, "rule": rule, "action": action, "rows": _shown(n), "hidden": _shown(n) is None, "why": why}
             for file, rule, action, n, why in rows
-            for hidden in [0 < n < MIN_COUNT]
         ]
 
+    @app.get("/summary")
+    def summary() -> list[dict[str, Any]]:
+        """Rows kept and rejected in each file. Small numbers are hidden here too."""
+        with one_at_a_time:
+            return [
+                {
+                    "file": table,
+                    "kept": _shown(single_value(con, f"SELECT count(*) FROM {table}")),
+                    "rejected": _shown(
+                        single_value(con, "SELECT count(*) FROM rejected_rows WHERE source_file = ?", [table])
+                    ),
+                }
+                for table in LAYOUT
+            ]
+
     return app
+
+
+def _shown(rows: int) -> int | None:
+    """A row count that may be shown, or None if it is small enough to describe one patient."""
+    return None if 0 < rows < MIN_COUNT else rows

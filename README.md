@@ -51,7 +51,7 @@ GitHub Actions runs the same checks on pushes and pull requests to `main` with P
 
 1. `clinical run`: the row counts, the rules, the privacy check, and the answer.
 2. `clinical bad-inputs`: every bad row caught, and the answer unchanged.
-3. `clinical serve`: fill in the research question and count. Then clear "Result above", put 5.7 in "Result at least", and count again: it is refused.
+3. `clinical serve`: press "Run the research question", then "Try to trick it". The second question is nearly the same, so its count is withheld.
 
 Restart the server before a demo. It remembers earlier answers, so asking "at least 5.7" first would make it refuse the research question itself.
 

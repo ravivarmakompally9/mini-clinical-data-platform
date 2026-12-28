@@ -1,6 +1,7 @@
 """Bad folders, interrupted and simultaneous runs, and errors that must not show raw data."""
 
 import os
+import re
 import signal
 import stat
 import sys
@@ -250,6 +251,25 @@ def test_quality_hides_small_counts_but_the_owner_sees_them(data, paths):
     assert rules["patients", "bad_birth_date_blanked"]["hidden"] is True
     assert rules["medications", "generic_drug_name"]["rows"] == 12
     assert rules["patients", "repeated_row"]["rows"] == 0
+
+
+def test_summary_shows_rows_per_file_but_hides_small_numbers(data, paths):
+    for n in range(12):
+        data.matching_patient(f"p{n}")
+    data.rows["conditions"].append(data.rows["conditions"][0])
+    data.rows["medications"] = data.rows["medications"][:5]
+    pipeline.run(data.write(), *paths)
+    with TestClient(create_app(paths[0])) as api:
+        files = {row["file"]: (row["kept"], row["rejected"]) for row in api.get("/summary").json()}
+    assert files == {"patients": (12, 0), "conditions": (12, None), "medications": (None, 0), "observations": (12, 0)}
+
+
+def test_demo_page_loads_and_uses_nothing_from_outside(folder, paths):
+    pipeline.run(folder, *paths)
+    with TestClient(create_app(paths[0])) as api:
+        page = api.get("/")
+    assert page.status_code == 200 and "Mini Clinical Data Platform" in page.text
+    assert not re.search(r"""(src|href|url)\s*[=(]\s*["']?(https?:)?//""", page.text)
 
 
 @pytest.mark.parametrize(
