@@ -27,7 +27,7 @@ Ask for HbA1c above 5.7, then at least 5.7, and subtract: you have learned about
 
 ## AI log
 
-We used Claude Code to compare the three problems, profile the data, and write the code, tests and first draft of this page. We used Codex as a separate reviewer: it checked the answer and tests, wrote five failing tests that led to fixes, and briefed a final audit that Claude Code carried out.
+We used Claude Code to compare the three problems, profile the data, and write the code, tests and first draft of this page. We used Codex as a separate reviewer: it checked the answer and tests, wrote five failing tests that led to fixes, and briefed a final audit that Claude Code carried out. Claude Code also made the demo video and its script, with an ElevenLabs AI voice; the code, output and product pages shown are real, but the editor and terminal windows are drawn.
 
 | What AI got wrong | How it was found | What changed |
 |---|---|---|
